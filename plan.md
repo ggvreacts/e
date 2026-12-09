@@ -90,7 +90,7 @@ Suggested state:
 Suggested player shape:
 
 ```ts
-type Player = {
+Player = {
   id: string;
   name: string;
   eliminated: boolean;
@@ -161,7 +161,7 @@ Include a brief warning in How to Play: stop if dizzy, discomfort occurs, or it 
 
 ## Technical Decisions
 
-- Use TypeScript.
+- Use React Native.
 - Use a reducer for deterministic game transitions.
 - Generate the next count in a pure utility function.
 - Use a cryptographically secure or standard random source only for count generation.
@@ -242,5 +242,3 @@ Include a brief warning in How to Play: stop if dizzy, discomfort occurs, or it 
 - Uses on-screen buttons with readable counts and restrained animation.
 - Includes How to Play and replay behavior.
 - Has passing unit tests for core game transitions.
-
-is not ai slop but like when you read it you know it's ai :[
