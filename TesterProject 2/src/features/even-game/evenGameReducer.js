@@ -9,6 +9,7 @@ function createInitialState(mode = "single") {
     currentPlayerIndex: 0,
     clockwiseCount: 0,
     counterclockwiseCount: 0,
+    counterclockwiseStarted: false,
     players: [],
     winner: null,
     lastResult: null,
@@ -33,6 +34,7 @@ function startMatch(state, action) {
     currentPlayerIndex: 0,
     clockwiseCount: 0,
     counterclockwiseCount: 0,
+    counterclockwiseStarted: false,
     players,
     winner: null,
     lastResult: null,
@@ -40,17 +42,33 @@ function startMatch(state, action) {
 }
 
 function resetTurn(state) {
-  if (state.phase !== "playing") return state;
-  return { ...state, clockwiseCount: 0, counterclockwiseCount: 0 };
+  if (state.phase !== "playing" || state.counterclockwiseStarted) return state;
+  return {
+    ...state,
+    clockwiseCount: 0,
+    counterclockwiseCount: 0,
+    counterclockwiseStarted: false,
+  };
 }
 
-function incrementCount(state, key) {
+function spinClockwise(state) {
   if (state.phase !== "playing") return state;
-  return { ...state, [key]: state[key] + 1 };
+  if (state.counterclockwiseStarted) return state;
+  return { ...state, clockwiseCount: state.clockwiseCount + 1 };
+}
+
+function spinCounterclockwise(state) {
+  if (state.phase !== "playing" || state.clockwiseCount === 0) return state;
+  return {
+    ...state,
+    counterclockwiseCount: state.counterclockwiseCount + 1,
+    counterclockwiseStarted: true,
+  };
 }
 
 function undoCount(state, key) {
   if (state.phase !== "playing") return state;
+  if (key === "clockwiseCount" && state.counterclockwiseStarted) return state;
   return { ...state, [key]: Math.max(0, state[key] - 1) };
 }
 
@@ -142,6 +160,7 @@ function continueGame(state) {
       requiredCount: randomSpinCount(),
       clockwiseCount: 0,
       counterclockwiseCount: 0,
+      counterclockwiseStarted: false,
       lastResult: null,
     };
   }
@@ -169,6 +188,7 @@ function continueGame(state) {
     currentPlayerIndex: nextIndex,
     clockwiseCount: 0,
     counterclockwiseCount: 0,
+    counterclockwiseStarted: false,
     lastResult: null,
   };
 }
@@ -178,9 +198,9 @@ function evenGameReducer(state, action) {
     case "START_MATCH":
       return startMatch(state, action);
     case "SPIN_CLOCKWISE":
-      return incrementCount(state, "clockwiseCount");
+      return spinClockwise(state);
     case "SPIN_COUNTERCLOCKWISE":
-      return incrementCount(state, "counterclockwiseCount");
+      return spinCounterclockwise(state);
     case "UNDO_CLOCKWISE":
       return undoCount(state, "clockwiseCount");
     case "UNDO_COUNTERCLOCKWISE":

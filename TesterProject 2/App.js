@@ -20,16 +20,16 @@ import {
 const Stack = createStackNavigator();
 
 const colors = {
-  ink: "#17252A",
-  cream: "#FFF8E7",
-  yellow: "#FFD166",
-  coral: "#EF6F61",
-  teal: "#2A9D8F",
-  blue: "#457B9D",
+  ink: "#26004D",
+  cream: "#F7FF00",
+  yellow: "#B6FF00",
+  coral: "#FF00A8",
+  teal: "#00F5D4",
+  blue: "#5D00FF",
   white: "#FFFFFF",
 };
 
-function PrimaryButton({ title, onPress, disabled = false, style }) {
+function PrimaryButton({ title, onPress, disabled = false, style, lightText = false }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,7 +43,13 @@ function PrimaryButton({ title, onPress, disabled = false, style }) {
         style,
       ]}
     >
-      <Text style={[styles.buttonText, disabled && styles.buttonTextDisabled]}>
+      <Text
+        style={[
+          styles.buttonText,
+          lightText && styles.buttonTextLight,
+          disabled && styles.buttonTextDisabled,
+        ]}
+      >
         {title}
       </Text>
     </Pressable>
@@ -67,6 +73,7 @@ function HomeScreen({ navigation }) {
           title="Local Multiplayer"
           onPress={() => navigation.navigate("Setup")}
           style={styles.secondaryButton}
+          lightText
         />
         <Pressable
           accessibilityRole="button"
@@ -170,7 +177,7 @@ function SetupScreen({ navigation }) {
   );
 }
 
-function SpinButton({ title, direction, onPress, count, requiredCount }) {
+function SpinButton({ title, direction, onPress, count, requiredCount, disabled }) {
   const rotation = useRef(new Animated.Value(0)).current;
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -182,8 +189,9 @@ function SpinButton({ title, direction, onPress, count, requiredCount }) {
     onPress();
     if (reduceMotion) return;
     rotation.setValue(0);
+    // Mirroring the counterclockwise glyph reverses the visible rotation.
     Animated.timing(rotation, {
-      toValue: direction === "clockwise" ? 1 : -1,
+      toValue: 1,
       duration: 220,
       useNativeDriver: true,
     }).start();
@@ -198,22 +206,43 @@ function SpinButton({ title, direction, onPress, count, requiredCount }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}. Current count ${count} of ${requiredCount}`}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={spin}
       style={({ pressed }) => [
         styles.spinButton,
         direction === "clockwise" ? styles.clockwise : styles.counterclockwise,
+        disabled && styles.spinButtonDisabled,
         pressed && styles.buttonPressed,
       ]}
     >
       <Animated.Text
         accessibilityElementsHidden
         importantForAccessibility="no"
-        style={[styles.arrow, { transform: [{ rotate }] }]}
+        style={[
+          styles.arrow,
+          direction === "counterclockwise" && styles.counterclockwiseArrow,
+          { transform: [{ scaleX: direction === "counterclockwise" ? -1 : 1 }, { rotate }] },
+        ]}
       >
         ↻
       </Animated.Text>
-      <Text style={styles.spinTitle}>{title}</Text>
-      <Text style={styles.spinCount}>{count} / {requiredCount}</Text>
+      <Text
+        style={[
+          styles.spinTitle,
+          direction === "counterclockwise" && styles.counterclockwiseSpinText,
+        ]}
+      >
+        {title}
+      </Text>
+      <Text
+        style={[
+          styles.spinCount,
+          direction === "counterclockwise" && styles.counterclockwiseSpinText,
+        ]}
+      >
+        {count} / {requiredCount}
+      </Text>
     </Pressable>
   );
 }
@@ -253,7 +282,9 @@ function GameScreen({ route, navigation }) {
       state.phase === "gameOver" && state.winner
         ? `${state.winner} wins!`
         : state.phase === "gameOver"
-          ? "Draw"
+          ? state.mode === "single"
+            ? "You lost"
+            : "Draw"
           : null;
 
     return (
@@ -305,10 +336,6 @@ function GameScreen({ route, navigation }) {
     );
   }
 
-  const submissionReady =
-    state.clockwiseCount >= state.requiredCount &&
-    state.counterclockwiseCount >= state.requiredCount;
-
   return (
     <SafeAreaView style={styles.page}>
       <ScrollView contentContainerStyle={styles.gameContent}>
@@ -332,6 +359,7 @@ function GameScreen({ route, navigation }) {
             direction="clockwise"
             count={state.clockwiseCount}
             requiredCount={state.requiredCount}
+            disabled={state.counterclockwiseStarted}
             onPress={() => dispatch({ type: "SPIN_CLOCKWISE" })}
           />
           <SpinButton
@@ -339,6 +367,7 @@ function GameScreen({ route, navigation }) {
             direction="counterclockwise"
             count={state.counterclockwiseCount}
             requiredCount={state.requiredCount}
+            disabled={state.clockwiseCount === 0}
             onPress={() => dispatch({ type: "SPIN_COUNTERCLOCKWISE" })}
           />
         </View>
@@ -346,22 +375,44 @@ function GameScreen({ route, navigation }) {
         <View style={styles.utilityRow}>
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{
+              disabled:
+                state.counterclockwiseStarted || state.clockwiseCount === 0,
+            }}
+            disabled={
+              state.counterclockwiseStarted || state.clockwiseCount === 0
+            }
             onPress={() => dispatch({ type: "UNDO_CLOCKWISE" })}
-            style={styles.utilityButton}
+            style={[
+              styles.utilityButton,
+              (state.counterclockwiseStarted || state.clockwiseCount === 0) &&
+                styles.utilityButtonDisabled,
+            ]}
           >
             <Text style={styles.utilityText}>Undo CW</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: state.counterclockwiseCount === 0 }}
+            disabled={state.counterclockwiseCount === 0}
             onPress={() => dispatch({ type: "UNDO_COUNTERCLOCKWISE" })}
-            style={styles.utilityButton}
+            style={[
+              styles.utilityButton,
+              state.counterclockwiseCount === 0 &&
+                styles.utilityButtonDisabled,
+            ]}
           >
             <Text style={styles.utilityText}>Undo CCW</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: state.counterclockwiseStarted }}
+            disabled={state.counterclockwiseStarted}
             onPress={() => dispatch({ type: "RESET_TURN" })}
-            style={styles.utilityButton}
+            style={[
+              styles.utilityButton,
+              state.counterclockwiseStarted && styles.utilityButtonDisabled,
+            ]}
           >
             <Text style={styles.utilityText}>Reset Turn</Text>
           </Pressable>
@@ -369,7 +420,6 @@ function GameScreen({ route, navigation }) {
 
         <PrimaryButton
           title="Submit Result"
-          disabled={!submissionReady}
           onPress={submit}
         />
       </ScrollView>
@@ -396,10 +446,11 @@ const styles = {
     marginBottom: 12,
     paddingHorizontal: 18,
   },
-  secondaryButton: { backgroundColor: colors.blue },
+  secondaryButton: { backgroundColor: colors.coral },
   buttonDisabled: { opacity: 0.42 },
   buttonPressed: { opacity: 0.72 },
-  buttonText: { color: colors.white, fontSize: 18, fontWeight: "800" },
+  buttonText: { color: colors.ink, fontSize: 18, fontWeight: "800" },
+  buttonTextLight: { color: colors.white },
   buttonTextDisabled: { color: colors.ink },
   linkButton: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   linkText: { color: colors.ink, fontSize: 17, fontWeight: "700", textDecorationLine: "underline" },
@@ -426,7 +477,7 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
   },
-  addButtonText: { color: colors.white, fontWeight: "800" },
+  addButtonText: { color: colors.ink, fontWeight: "800" },
   errorText: { color: "#A52A2A", marginBottom: 12, fontWeight: "700" },
   playerRow: {
     minHeight: 52,
@@ -466,9 +517,12 @@ const styles = {
   },
   clockwise: { backgroundColor: colors.coral },
   counterclockwise: { backgroundColor: colors.blue },
-  arrow: { color: colors.white, fontSize: 40, lineHeight: 44 },
-  spinTitle: { color: colors.white, fontSize: 18, fontWeight: "900" },
-  spinCount: { color: colors.white, fontSize: 16, marginTop: 4 },
+  arrow: { color: colors.ink, fontSize: 40, lineHeight: 44 },
+  counterclockwiseArrow: { color: colors.white },
+  spinTitle: { color: colors.ink, fontSize: 18, fontWeight: "900" },
+  counterclockwiseSpinText: { color: colors.white },
+  spinCount: { color: colors.ink, fontSize: 16, marginTop: 4 },
+  spinButtonDisabled: { opacity: 0.42 },
   utilityRow: { flexDirection: "row", gap: 8, marginVertical: 12 },
   utilityButton: {
     flex: 1,
@@ -479,6 +533,7 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
   },
+  utilityButtonDisabled: { opacity: 0.42 },
   utilityText: { color: colors.ink, fontWeight: "800", textAlign: "center" },
   resultCard: {
     flex: 1,

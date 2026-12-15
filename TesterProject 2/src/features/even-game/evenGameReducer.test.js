@@ -40,9 +40,49 @@ test("undo and reset affect only the current turn", () => {
   assert.equal(state.clockwiseCount, 0);
 
   state = evenGameReducer(state, { type: "SPIN_COUNTERCLOCKWISE" });
+  assert.equal(state.counterclockwiseCount, 0);
+  state = evenGameReducer(state, { type: "SPIN_CLOCKWISE" });
+  state = evenGameReducer(state, { type: "SPIN_COUNTERCLOCKWISE" });
+  assert.equal(state.counterclockwiseCount, 1);
+  state = evenGameReducer(state, { type: "RESET_TURN" });
+  assert.equal(state.counterclockwiseCount, 1);
+
+  state = start();
+  state = evenGameReducer(state, { type: "SPIN_COUNTERCLOCKWISE" });
   state = evenGameReducer(state, { type: "RESET_TURN" });
   assert.equal(state.clockwiseCount, 0);
   assert.equal(state.counterclockwiseCount, 0);
+});
+
+test("counterclockwise starts only after clockwise and locks clockwise spins", () => {
+  let state = start();
+  const initial = state;
+  state = evenGameReducer(state, { type: "SPIN_COUNTERCLOCKWISE" });
+  assert.equal(state, initial);
+
+  state = evenGameReducer(state, { type: "SPIN_CLOCKWISE" });
+  state = evenGameReducer(state, { type: "SPIN_COUNTERCLOCKWISE" });
+  assert.equal(state.counterclockwiseStarted, true);
+  assert.equal(state.counterclockwiseCount, 1);
+
+  state = evenGameReducer(state, { type: "SPIN_CLOCKWISE" });
+  assert.equal(state.clockwiseCount, 1);
+  state = evenGameReducer(state, { type: "SPIN_COUNTERCLOCKWISE" });
+  assert.equal(state.counterclockwiseCount, 2);
+
+  state = evenGameReducer(state, { type: "UNDO_COUNTERCLOCKWISE" });
+  state = evenGameReducer(state, { type: "UNDO_CLOCKWISE" });
+  state = evenGameReducer(state, { type: "RESET_TURN" });
+  state = evenGameReducer(state, { type: "SPIN_CLOCKWISE" });
+  assert.equal(state.clockwiseCount, 1);
+  assert.equal(state.counterclockwiseCount, 1);
+  assert.equal(state.counterclockwiseStarted, true);
+});
+
+test("submitting an incomplete round is allowed and records a loss", () => {
+  const state = evenGameReducer(start(), { type: "SUBMIT_RESULT" });
+  assert.equal(state.phase, "gameOver");
+  assert.equal(state.lastResult.balanced, false);
 });
 
 test("balanced single-player round increments rounds completed", () => {
